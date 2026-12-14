@@ -3,15 +3,16 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
-use App\Models\Invitation;
 use App\Models\Guest;
-use App\Models\Wedding;
+use App\Models\Invitation;
 use App\Models\User;
+use App\Models\Wedding;
 use App\Notifications\GuestRsvpNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 class PublicRsvpController extends Controller
 {
@@ -61,9 +62,9 @@ class PublicRsvpController extends Controller
     public function submitGeneral(Request $request)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|min:3|max:255',
             'is_attending' => 'required',
-            'message' => 'nullable|string',
+            'message' => 'nullable|string|max:2000',
         ]);
 
         $wedding = Wedding::firstOrFail();
@@ -73,22 +74,24 @@ class PublicRsvpController extends Controller
         }
 
         $name = trim($request->input('name'));
+        $escapedLike = addcslashes($name, '\\%_');
         $isAttending = filter_var($request->input('is_attending'), FILTER_VALIDATE_BOOLEAN);
         $message = $request->input('message') ?? $request->input('message_to_couple');
 
         $closed = false;
         $targetInvitation = null;
 
-        DB::transaction(function () use ($wedding, $name, $isAttending, $message, &$closed, &$targetInvitation) {
+        DB::transaction(function () use ($wedding, $name, $escapedLike, $isAttending, $message, &$closed, &$targetInvitation) {
             // 1. Buscar si existe un invitado con nombre similar o exacto
             $guest = Guest::whereHas('invitation', function ($q) use ($wedding) {
                 $q->where('wedding_id', $wedding->id);
-            })->where('full_name', 'like', "%{$name}%")->first();
+            })->where('full_name', 'like', "%{$escapedLike}%")->first();
 
             if ($guest) {
                 $invitation = $guest->invitation;
                 if ($invitation->isRsvpClosed()) {
                     $closed = true;
+
                     return;
                 }
                 $guest->update(['is_attending' => $isAttending]);
@@ -97,6 +100,7 @@ class PublicRsvpController extends Controller
                     'message_to_couple' => $message ?: $invitation->message_to_couple,
                 ]);
                 $targetInvitation = $invitation;
+
                 return;
             }
 
@@ -108,6 +112,7 @@ class PublicRsvpController extends Controller
             if ($invitation) {
                 if ($invitation->isRsvpClosed()) {
                     $closed = true;
+
                     return;
                 }
                 foreach ($invitation->guests as $g) {
@@ -118,6 +123,7 @@ class PublicRsvpController extends Controller
                     'message_to_couple' => $message ?: $invitation->message_to_couple,
                 ]);
                 $targetInvitation = $invitation;
+
                 return;
             }
 
@@ -125,7 +131,7 @@ class PublicRsvpController extends Controller
             $newInvitation = Invitation::create([
                 'wedding_id' => $wedding->id,
                 'name' => $name,
-                'token' => \Illuminate\Support\Str::random(10),
+                'token' => Str::random(10),
                 'status' => 'responded',
                 'message_to_couple' => $message,
             ]);
@@ -171,7 +177,7 @@ class PublicRsvpController extends Controller
             // 2. Notificar por Correo Electrónico Brandeado
             // Determinar los destinatarios: el correo configurado en la boda o los emails de los admins
             $emails = [];
-            if (!empty($wedding->rsvp_notification_email)) {
+            if (! empty($wedding->rsvp_notification_email)) {
                 $rawList = preg_split('/[,;]+/', $wedding->rsvp_notification_email);
                 foreach ($rawList as $mail) {
                     $clean = trim($mail);
@@ -193,11 +199,11 @@ class PublicRsvpController extends Controller
                     Notification::route('mail', $email)
                         ->notify(new GuestRsvpNotification($invitation, $wedding));
                 } catch (\Throwable $mailError) {
-                    Log::warning("No se pudo enviar correo de confirmación a {$email}: " . $mailError->getMessage());
+                    Log::warning("No se pudo enviar correo de confirmación a {$email}: ".$mailError->getMessage());
                 }
             }
         } catch (\Throwable $e) {
-            Log::error("Error general procesando notificaciones de RSVP: " . $e->getMessage());
+            Log::error('Error general procesando notificaciones de RSVP: '.$e->getMessage());
         }
     }
 }

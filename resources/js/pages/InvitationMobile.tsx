@@ -703,10 +703,17 @@ export default function InvitationMobile({
                       message_to_couple: rsvpMessage,
                   };
 
-            router.put(`/public/rsvp/${invitation.token}`, payload, {
+            router.post(`/public/rsvp/${invitation.token}`, payload, {
                 preserveScroll: true,
-                onSuccess: () => {
-                    setRsvpSubmitted(true);
+                onSuccess: (page: any) => {
+                    const updatedStatus = page?.props?.invitation?.status;
+                    if (updatedStatus === 'responded') {
+                        setRsvpSubmitted(true);
+                    } else {
+                        setRsvpError(
+                            'No pudimos registrar tu confirmación en este momento. Por favor intenta nuevamente.',
+                        );
+                    }
                 },
                 onError: (err: any) => {
                     setRsvpError(

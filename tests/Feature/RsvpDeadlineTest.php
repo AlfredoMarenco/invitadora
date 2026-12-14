@@ -118,3 +118,18 @@ it('serializa la fecha límite como Y-m-d para el panel', function () {
     expect($invitation->fresh()->toArray()['rsvp_deadline'])->toBe('2026-12-15')
         ->and($invitation->wedding->toArray()['rsvp_deadline'])->toBe('2026-12-01');
 });
+
+it('permite confirmar asistencia con POST conservando el checkin_code de cada invitado', function () {
+    $invitation = makeInvitation(makeWedding('2027-02-01'), null, 'Alejandra Brito Santoyo');
+    $guest = $invitation->guests()->first();
+    $originalCode = $guest->checkin_code;
+
+    $this->post("/public/rsvp/{$invitation->token}", [
+        'guests' => [['id' => $guest->id, 'is_attending' => true]],
+        'message_to_couple' => 'Ahí estaremos',
+    ])->assertSessionHasNoErrors();
+
+    expect($invitation->fresh()->status)->toBe('responded')
+        ->and($guest->fresh()->is_attending)->toBeTrue()
+        ->and($guest->fresh()->checkin_code)->toBe($originalCode);
+});
