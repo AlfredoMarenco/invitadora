@@ -15,7 +15,7 @@ description: >-
 - `WeddingTable`, `Hotel`, `GalleryImage`, `User`.
 
 ## 2. Reglas de Negocio y Seguridad
-- **RSVP (`PublicRsvpController.php`)**: Validar cupo máximo de pases de la invitación, actualizar asistencia de invitados en transacción y disparar `GuestRsvpNotification`.
+- **RSVP (`PublicRsvpController.php` / `routes/public.php`)**: Mantener `Route::match(['put', 'post'], '/public/rsvp/{token}', ...)` con `POST` como método primario del cliente para evitar bloqueos WAF (`OWASP CRS 911100`), validar cupo máximo de pases, actualizar asistencia en transacción preservando el `checkin_code` generado al crear cada `Guest`, y disparar `GuestRsvpNotification`.
 - **Permisos de Planner**: Respetar el middleware `PreventPlannerModifications` para restringir acciones destructivas o administrativas según el rol.
 - **Optimización de Imágenes**: Usar `app/Support/ImageOptimizer.php` al subir fotos en `GalleryController` o portadas en `WeddingController`.
 

@@ -20,3 +20,7 @@ description: >-
 ## 3. SEO & Open Graph (WhatsApp / Redes)
 - La metadata personalizada por boda/invitado se resuelve en `app/Support/ShareMeta.php` y se inyecta en `resources/views/app.blade.php`.
 - Verificar que `og:title`, `og:description`, `og:image` y favicons (`/favicon.svg`, `/apple-touch-icon.png`) apunten a URLs absolutas válidas.
+
+## 4. Confirmación RSVP Resiliente a WAF
+- Usar `router.post(\`/public/rsvp/\${invitation.token}\`, payload)` en ambas vistas (`InvitationDesktop.tsx` e `InvitationMobile.tsx`) para evitar bloqueos de métodos `PUT` en firewalls/WAF.
+- Verificar `page?.props?.invitation?.status === 'responded'` dentro de `onSuccess` antes de mostrar `<DigitalPassCard>`, mostrando un mensaje de error/reintento (`setRsvpError(...)`) si el estado persistido no cambió.

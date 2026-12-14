@@ -15,3 +15,6 @@
 ## 🚦 Reglas Críticas del Proyecto
 1. **Inertia v3 (`AppLayout`)**: Nunca envolver páginas internas con `<AppLayout>` porque `resources/js/app.tsx` ya lo inyecta por defecto.
 2. **Despliegue (`eladoracom`)**: Ejecutar comandos remotos como `eladoracom` (`su - eladoracom -s /bin/bash`), proteger `public/.htaccess`, `public/.user.ini` y `public/php.ini`, y no tocar nunca `/home/eladoracom/eladoraprint` ni `/home/eladoracom/public_html`.
+3. **Confirmaciones Públicas RSVP (WAF / ModSecurity & Persistencia Inertia)**:
+   - En vistas públicas (`InvitationMobile.tsx`, `InvitationDesktop.tsx`), enviar siempre las confirmaciones RSVP mediante **`router.post`** (nunca `router.put` / `PATCH` / `DELETE`, que pueden ser interceptados con `HTTP 403` por la regla `911100` de ModSecurity OWASP CRS).
+   - En `onSuccess: (page) => ...` de Inertia, **nunca** asumir éxito solo porque se disparó el callback (un `403`/`404` redirigido a `index.php` con `X-Inertia: true` también dispara `onSuccess`): validar explícitamente `page?.props?.invitation?.status === 'responded'` antes de activar `setRsvpSubmitted(true)` o renderizar `<DigitalPassCard>`.

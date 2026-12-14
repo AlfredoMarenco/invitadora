@@ -35,7 +35,7 @@ Antes de empujar cambios a `origin/master`:
   - `/home/eladoracom/adrianayjoaquin`
 
 ### Reglas Críticas en el Servidor
-1. **Usuario**: Ejecutar siempre todo bloque dentro de `su - eladoracom -s /bin/bash` (y filtrar `\r` con `tr -d '\r'` al enviar scripts desde PowerShell).
+1. **Usuario y Encoding**: Ejecutar siempre todo bloque dentro de `su - eladoracom -s /bin/bash` y filtrar BOM UTF-8 + `\r` al enviar scripts desde PowerShell 5.1: `ssh boletea-vps "sed '1s/^\xEF\xBB\xBF//' | tr -d '\r' | su - eladoracom -s /bin/bash"`.
 2. **Binarios explícitos**: En shells no interactivas los `alias` de `~/.bashrc` no se expanden; invocar siempre:
    - PHP 8.3: `/usr/local/bin/ea-php83`
    - Composer: `/usr/local/bin/ea-php83 -d allow_url_fopen=On /home/eladoracom/bin/composer`
@@ -75,3 +75,4 @@ $PHP_BIN artisan optimize:clear
 Después de desplegar en `/home/eladoracom/invitadora`, comprobar siempre:
 1. `git rev-parse --short HEAD` en el servidor coincide con `origin/master`.
 2. `https://adrianayjoaquin.eladora.com.mx` responde `HTTP 200` y renderiza las etiquetas `<meta property="og:title">`, `<meta property="og:image">` y los íconos `/favicon.svg?v=2` y `/images/og-share.jpg` (`HTTP 200`).
+3. **ModSecurity (`boletea-vps`)**: `/etc/apache2/conf.d/modsec/modsec2.user.conf` contiene la regla `id:1000200` acotada a `adrianayjoaquin.eladora.com.mx` para permitir `PUT PATCH DELETE` en el panel administrativo Inertia. Verificar con `curl -s -o /dev/null -w '%{http_code}\n' -X PUT https://adrianayjoaquin.eladora.com.mx/public/rsvp/TEST` que devuelva `419` (CSRF de Laravel) y **nunca** `403` (bloqueo de ModSecurity).
